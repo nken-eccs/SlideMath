@@ -15,7 +15,14 @@ PowerPoint for Mac で、TeX 入力とビジュアル編集を切り替えなが
   <img src="docs/editor-ja.gif" alt="SlideMath のブラウザ版で、TeX の補完を使って分数を入力し、ビジュアル編集で次の項を加えてから数式の色を変更する様子">
 </picture>
 
-[開発版](docs/guide.ja.md#build)では、[文章と数式を同じボックスにまとめる](docs/guide.ja.md#text-math)こともできます。
+**[文章と数式の自動組版](docs/guide.ja.md#text-math)** · [開発版のみ](docs/guide.ja.md#build)
+
+文章と数式をひとつのボックスに挿入できます。パネルを開いた状態で左右どちらかのハンドルをドラッグすると、文字サイズを保ったまま、幅に合わせて改行位置が変わります。
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/reflow-ja.png">
+  <img src="docs/reflow-ja.gif" alt="PowerPointで三平方の定理の説明と数式を挿入し、右のハンドルをドラッグして幅を広げると、両端揃えの本文が4行から3行に変わる様子">
+</picture>
 
 ## PowerPoint で使う
 

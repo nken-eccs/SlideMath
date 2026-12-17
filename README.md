@@ -15,7 +15,14 @@ Write TeX in PowerPoint for Mac, then switch to the visual editor to change a nu
   <img src="docs/editor-en.gif" alt="In the SlideMath browser editor, TeX autocomplete inserts a fraction. The visual editor adds the next term, then the equation changes color.">
 </picture>
 
-The [development version](docs/guide.md#build) also lets you [combine text and inline equations in one box](docs/guide.md#text-math).
+**[Text and inline math](docs/guide.md#text-math)** · [Development build only](docs/guide.md#build)
+
+Insert text and equations in a single box. With the pane open, drag either side handle to reflow the paragraph without changing the font size.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/reflow-en.png">
+  <img src="docs/reflow-en.gif" alt="In PowerPoint, a paragraph with the Pythagorean formula is inserted. Dragging the right handle widens the box, and the justified text reflows from four lines to three.">
+</picture>
 
 ## Get started
 
