@@ -6,11 +6,16 @@
 
 [English](README.md) · **日本語** · [使い方](docs/guide.ja.md) · [不具合を報告](https://github.com/nken-eccs/SlideMath/issues)
 
-PowerPoint のスライドに TeX で数式を挿入できる Mac 用アドインです。挿入した数式をクリックすると、元の TeX を書き換えたり、分数や添字を直接編集したりできます。
+PowerPoint for Mac で、TeX 入力とビジュアル編集を切り替えながら数式を作成できます。挿入した数式をクリックすると、元の TeX を書き換えたり、分子や分母、添字を直接編集したりできます。
 
 **[Mac 版をダウンロード](https://github.com/nken-eccs/SlideMath/releases)** · `SlideMath-macOS.zip`
 
-![TeX で入力したガウス積分と、フォントや文字色を選べる編集画面](docs/editor-ja.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/editor-ja.png">
+  <img src="docs/editor-ja.gif" alt="SlideMath のブラウザ版で、TeX の補完を使って分数を入力し、ビジュアル編集で次の項を加えてから数式の色を変更する様子">
+</picture>
+
+[開発版](docs/guide.ja.md#build)では、[文章と数式を同じボックスにまとめる](docs/guide.ja.md#text-math)こともできます。
 
 ## PowerPoint で使う
 

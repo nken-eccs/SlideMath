@@ -6,11 +6,16 @@
 
 **English** · [日本語](README.ja.md) · [User guide](docs/guide.md) · [Report an issue](https://github.com/nken-eccs/SlideMath/issues)
 
-Create equations in PowerPoint for Mac and click them to edit later. Write TeX directly or edit fractions and subscripts in place.
+Write TeX in PowerPoint for Mac, then switch to the visual editor to change a numerator, denominator, or exponent. Click an equation on the slide to edit it again.
 
 **[Download for Mac](https://github.com/nken-eccs/SlideMath/releases)** · `SlideMath-macOS.zip`
 
-![A Gaussian integral, its TeX source, and the font and color controls](docs/editor-en.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/editor-en.png">
+  <img src="docs/editor-en.gif" alt="In the SlideMath browser editor, TeX autocomplete inserts a fraction. The visual editor adds the next term, then the equation changes color.">
+</picture>
+
+The [development version](docs/guide.md#build) also lets you [combine text and inline equations in one box](docs/guide.md#text-math).
 
 ## Get started
 
