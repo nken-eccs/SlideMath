@@ -1,3 +1,9 @@
+import {monitorReflow,resizeBadge} from './reflow.js';
+import {catalog,nativeFonts,faceName,refreshFonts} from './mac-fonts.js';
+import {compose} from './compose.js';
+import {mathFace,atMath,nextItem,toggleList,cleanBox,ptPerCm,ratio,fontLabels,textFonts} from './text-box.js';
+import {mixedEditor} from './mixed-editor.js';
+import {Text,AlignLeft,AlignCenter,AlignRight,AlignJustify,List,ListOrdered} from 'lucide';
 import {families,ranges,letterTeX,styleRun,expandLetters} from './letters.js';
 import {startupCopy,needsMigration} from './startup.js';
 import {t,english,labels,choices,choose,watchPreferences,useOffice} from './i18n.js';
@@ -11,7 +17,7 @@ import {normalizeLines,blockText,parseBlock,kinds} from './lines.js';
 import * as ppt from './office.js';
 
 const $=id=>document.getElementById(id);
-const icons={LayoutGrid,History,Plus,Maximize2,Minimize2,Minus,Scan,Sigma,CodeXml,Undo2,Redo2,Copy,RotateCcw,Play,ChevronDown,Bold,SlidersHorizontal,MousePointer2,Download,Ellipsis,CopyPlus,ImageDown,ClipboardCopy,CircleHelp,X,Check,ImagePlus};
+const icons={Text,AlignLeft,AlignCenter,AlignRight,AlignJustify,List,ListOrdered,LayoutGrid,History,Plus,Maximize2,Minimize2,Minus,Scan,Sigma,CodeXml,Undo2,Redo2,Copy,RotateCcw,Play,ChevronDown,Bold,SlidersHorizontal,MousePointer2,Download,Ellipsis,CopyPlus,ImageDown,ClipboardCopy,CircleHelp,X,Check,ImagePlus};
 icons.FileText=FileText;icons.Settings2=Settings2;
 const refreshLabels=labels(document.body);
 const ico=name=>createElement(icons[name],{'aria-hidden':'true'});
@@ -33,8 +39,132 @@ field.placeholder='x^2+y^2';
 field.smartFence=true;
 $('visualBox').append(field);
 let s={...initial},visual=false,ready=false,target=null,dirty=false,busy=false,zoom=1,autoZoom=true;
-let current=null,seq=0,pending,toastTimer,lastEdit=0,group='',compiled=null,compiling=false,selectionSeq=0;
+let current=null,seq=0,pending,toastTimer,lastEdit=0,group='',compiled=null,compilingKey=null,selectionSeq=0;
+let previewPending=false,reflowPending=false;
 const past=[],future=[];
+const mixed=mixedEditor($('rich'),tex=>set({tex},'prose',true));
+const inputFocus=()=>visual&&s.box?mixed:visual?field:code;
+const drafts=new Map();
+function switchKind(wantBox){
+  if(!!s.box===wantBox)return;
+  drafts.set(!!s.box,{s,visual,dirty,target,past:past.slice(),future:future.slice()});
+  const draft=drafts.get(wantBox);
+  const sample=english()?'A circle of radius $r$ has area $\\pi r^2$.\nIts circumference is $2\\pi r$.':
+    '半径$r$の円の面積は$\\pi r^2$です。\n円周の長さは$2\\pi r$です。';
+  const demo=document.body.dataset.example==='text';
+  const list=english()?'1. A mass $m$ moving at speed $v$ has kinetic energy $E=\\frac{1}{2}mv^2$.\n2. Doubling $v$ increases the energy to $4E$.':
+    '1. 質量$m$の物体が速さ$v$で動いているとき、運動エネルギーは$E=\\frac{1}{2}mv^2$です。\n2. 質量を変えずに速さだけを$2v$にすると、運動エネルギーは$4E$になります。';
+  const next=draft?.s??(wantBox?{...initial,size:demo?23:26,tex:demo?list:sample,box:cleanBox(demo?{align:'justify',width:17}:{}),display:false,...(demo?{color:'#3A4EAF'}:{})}:initial);
+  const match=draft?.target;
+  const same=match&&lastSelection?.id===match.id&&lastSelection.slideId===match.slideId&&lastSelection.token===match.token;
+  mode(false,false);
+  loadState(next,same?match:null);
+  if(draft){past.push(...draft.past);future.push(...draft.future);dirty=draft.dirty}
+  mode(draft?.visual??wantBox,false);
+  sync();$('control').scrollTop=0;
+}
+let lastSelection=null;
+on('equationMode',()=>switchKind(false));
+on('mixedMode',()=>switchKind(true));
+function patchBox(patch,key=''){
+  if(s.box)set({box:{...s.box,...patch}},key);
+}
+function scaleFont(id,n){patchBox({scales:{...s.box.scales,[id]:n}},'scale-'+id)}
+for(const [id,fn] of Object.entries({
+  boxWidth:n=>patchBox({width:n},'boxWidth'),
+  leading:n=>patchBox({leading:n},'leading'),
+  gap:n=>patchBox({gap:n},'gap'),
+  textScale:n=>scaleFont(s.box.face,n),mathScale:n=>scaleFont(mathFace(s),n)
+})){
+  const input=$(id);
+  input.oninput=()=>{if(input.value!=='' && +input.value>=+input.min && +input.value<=+input.max)fn(+input.value)};
+  input.onchange=()=>{const n=clamp(+input.value,+input.min,+input.max);input.value=n;fn(n)};
+  input.onblur=()=>{if(!input.value)syncBox(true)};
+}
+for(const b of $('alignment').children)b.onclick=()=>patchBox({align:b.dataset.align});
+on('fixedWidth',()=>patchBox({auto:false}));
+on('autoWidth',()=>patchBox({auto:true}));
+$('widthRange').oninput=e=>patchBox({width:+e.target.value},'boxWidth');
+$('gapRange').oninput=e=>patchBox({gap:+e.target.value},'gap');
+$('textFont').onchange=e=>{patchBox({face:e.target.value});syncBox(true)};
+$('textInk').oninput=e=>patchBox({color:e.target.value.toUpperCase()},'textInk');
+$('mathInk').oninput=e=>set({color:e.target.value.toUpperCase()},'picker');
+on('useShape',async()=>{
+  if(!ready||!target)return;
+  const old=target;
+  try{
+    const current=await ppt.selection();
+    if(!s.box||target!==old||current?.id!==old.id||current.slideId!==old.slideId||current.token!==old.token)return;
+    patchBox({auto:false,width:clamp(+(current.shapeWidth/ptPerCm).toFixed(3),1,60)});
+  }catch(e){toast(e.message)}
+});
+let fontLocale='';
+function syncBox(force=false){
+  const b=s.box;
+  document.body.classList.toggle('mixed',!!b);
+  press($('equationMode'),!b);press($('mixedMode'),b);
+  $('mathLabel').textContent=b&&english()?'Math':t(b?'数式':'フォント');
+  code.placeholder=t(b?'文章と $数式$ を入力':'TeX を入力（例 E=mc^2）');
+  code.setAttribute('aria-label',t(b?'文章と数式の TeX 入力':'TeX 入力'));
+  if(!b)return;
+  if(fontLocale!==document.documentElement.lang){
+    fontLocale=document.documentElement.lang;
+    $('textFont').replaceChildren();
+    for(const [key,font] of Object.entries(textFonts)){
+      const label=english()?font:fontLabels[key]||font;
+      $('textFont').add(new Option(label,key));
+    }
+  }
+  $('textFont').value=b.face;
+  const macButton=$('macTypeface');
+  const system=b.face.startsWith('sys:');
+  $('textFont').hidden=nativeFonts||system;
+  macButton.hidden=!$('textFont').hidden;
+  macButton.firstChild.textContent=system?faceName(b.face,english()):$('textFont').selectedOptions[0]?.textContent||'';
+  macButton.title=t('本文フォントを検索')+' · '+macButton.firstChild.textContent;
+  $('resizeOptions').hidden=!inOffice;
+  $('widthTitle').textContent=t(b.auto?'最大幅':'幅');
+  $('widthRange').max=Math.max(34,Math.ceil(b.width));
+  $('useShape').hidden=!ready||!target?.state.box;
+  press($('fixedWidth'),!b.auto);press($('autoWidth'),b.auto);
+  for(const a of $('alignment').children)press(a,a.dataset.align===b.align);
+  for(const [id,v] of Object.entries({boxWidth:b.width,leading:b.leading,gap:b.gap,textScale:ratio(b,b.face),mathScale:ratio(b,mathFace(s))})){
+    if(force||document.activeElement!==$(id))$(id).value=v;
+  }
+  $('widthRange').value=b.width;$('gapRange').value=b.gap;
+  $('textInk').value=b.color;$('mathInk').value=s.color;
+}
+function editCode(fn){
+  const {tex,pos}=fn(code.value,code.selectionStart,code.selectionEnd);
+  code.value=tex;code.focus();code.setSelectionRange(pos,pos);
+  paint();set({tex},'',true);
+}
+for(const [id,type] of [['bullets','bullet'],['numbers','number']]){
+  $(id).onmousedown=e=>e.preventDefault();
+  on(id,()=>{
+    if(visual)mixed.list(type);
+    else editCode((v,a,b)=>toggleList(v,a,b,type));
+  });
+}
+on('toggleSymbols',()=>press($('toggleSymbols'),document.body.classList.toggle('showPalette')));
+$('toggleSymbols').onmousedown=e=>e.preventDefault();
+$('addMath').onmousedown=e=>e.preventDefault();
+on('addMath',()=>{
+  if(visual){
+    if(mixed.active())mixed.exit();else mixed.add();
+  }else{
+    const a=code.selectionStart,b=code.selectionEnd;
+    const part=atMath(code.value,a,b);
+    if(part){
+      const offset=part.stop+part.close.length;
+      code.setSelectionRange(offset,offset);code.focus();return;
+    }
+    code.setRangeText('$'+code.value.slice(a,b)+'$',a,b,'end');
+    code.setSelectionRange(a+1,b+1);code.focus();paint();set({tex:code.value},'',true);
+  }
+});
+
+
 const small=matchMedia('(max-width:740px)');
 // Preserve existing local history across the 1.0.1 rename.
 const historyKey='texpane.recent.v1';
@@ -61,6 +191,17 @@ code.addEventListener('scroll',()=>$('paint').scrollTop=code.scrollTop);
 function populate(){
   if (code.value!==s.tex)code.value=s.tex;
   paint();
+  $('visualBox').hidden=!visual||!!s.box;
+  $('prose').hidden=!visual||!s.box;
+  $('codeBox').hidden=visual;
+  if(visual&&s.box){
+    try{mixed.load(s.tex)}
+    catch(e){
+      visual=false;$('prose').hidden=true;$('codeBox').hidden=false;
+      press($('visual'),false);press($('tex'),true);toast(e.message);
+    }
+    return;
+  }
   if (visual) {
     field.defaultMode=s.display?'math':'inline-math';
     field.setValue(expandLetters(normalizeLines(unwrap(s.tex))),{silenceNotifications:true});
@@ -74,7 +215,7 @@ function populate(){
 function mode(v,focus=true) {
   visual=v;$('visualBox').hidden=!v;$('codeBox').hidden=v;
   press($('visual'),v);press($('tex'),!v);hideList();populate();
-  if (focus) (visual?field:code).focus();
+  syncBox();if (focus) inputFocus().focus();
   updateLetterLabel();
   group='';
 }
@@ -104,8 +245,9 @@ function loadState(next,selection=null) {
 }
 on('new',()=>{
   const old=s;
+  lastSelection=null;
   loadState({...s,tex:''});past.push(old);sync();
-  (visual?field:code).focus();
+  inputFocus().focus();
 });
 code.addEventListener('input',()=>{paint();set({tex:code.value},'input',true);suggest()});
 field.addEventListener('input',()=>set({tex:field.value},'visual',true));
@@ -136,7 +278,11 @@ function complete(i) {
 code.onblur=hideList;
 code.onclick=hideList;
 code.addEventListener('keydown',e=>{
-  if(e.key==='Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey){
+  if(e.isComposing||e.keyCode===229)return;
+  if(s.box&&e.key==='Enter'&&!matches.length&&!e.ctrlKey&&!e.metaKey&&!atMath(code.value,code.selectionStart)){
+    e.preventDefault();editCode(nextItem);return;
+  }
+  if(!s.box&&e.key==='Enter' && e.shiftKey && !e.ctrlKey && !e.metaKey){
     e.preventDefault();hideList();
     const aligned=/^(?:.*?&)|\\begin\{align/m.test(code.value)&&!code.value.includes('matrix}');
     code.setRangeText(' '+String.fromCharCode(92,92)+'\n'+(aligned?'& ':''),code.selectionStart,code.selectionEnd,'end');
@@ -163,6 +309,10 @@ code.addEventListener('keydown',e=>{
 });
 function insertText(tex,completion=false,literal=false) {
   hideList();
+  if(s.box&&visual){
+    mixed.insert(tex,literal?null:snippet(tex),literal);
+    return;
+  }
   if(visual&&field.selectionIsCollapsed&&/^\\math(?:bb|cal|frak|scr|sf|tt)\{[a-zA-Z0-9]\}$/.test(tex))literal=true;
   const slot=literal?null:snippet(tex);
   if(visual) {
@@ -177,8 +327,11 @@ function insertText(tex,completion=false,literal=false) {
     const start=code.selectionStart,end=code.selectionEnd;
     const selection=completion?'':code.value.slice(start,end);
     if(slot && selection) tex=tex.slice(0,slot[0])+(slot[0]===0?'{'+selection+'}':selection)+tex.slice(slot[1]);
-    code.setRangeText(tex,start,end,'end');code.focus();
-    if(slot && !selection)code.setSelectionRange(start+slot[0],start+slot[1]);
+    const wrap=s.box&&!atMath(code.value,start,end);
+    code.setRangeText(wrap?'$'+tex+'$':tex,start,end,'end');code.focus();
+    const pos=wrap?start+1:start;
+    if(slot && !selection)code.setSelectionRange(pos+slot[0],pos+slot[1]);
+    else if(wrap)code.setSelectionRange(pos+tex.length,pos+tex.length);
     paint();set({tex:code.value},'',true);
   }
   updateLetterLabel();
@@ -191,6 +344,7 @@ async function thumbnail(img,tex,font='newcm',size=18) {
 }
 let family='mathbb',letterGroup='upper';
 function selectedSource(){
+  if(visual&&s.box)return mixed.selection();
   return visual?(field.selectionIsCollapsed?'':field.getValue(field.selection,'latex')):code.value.slice(code.selectionStart,code.selectionEnd);
 }
 function updateLetterLabel(){
@@ -330,7 +484,7 @@ $('size').onchange=()=>{const size=clamp(+$('size').value||s.size,6,200);set({si
 on('decrease',()=>set({size:Math.max(6,s.size-1)},'size'));on('increase',()=>set({size:Math.min(200,s.size+1)},'size'));
 on('bold',()=>set({bold:!s.bold}));on('upright',()=>set({upright:!s.upright}));
 on('display',()=>set({display:true}));on('inline',()=>set({display:false}));
-on('reset',()=>set({...initial,tex:s.tex,engine:s.engine}));
+on('reset',()=>set({...initial,tex:s.tex,engine:s.engine,...(s.box?{box:cleanBox(),display:false,size:26}:{})}));
 for (const button of $('engines').children) button.onclick=()=>set({engine:button.dataset.engine});
 function closeMenus(){
   $('fontMenu').hidden=$('actions').hidden=true;
@@ -359,6 +513,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.popupWrap')||e.targ
 $('fine').ontoggle=()=>{if($('fine').open)$('fine').scrollIntoView({block:'nearest'})};
 let paletteFont='';
 function sync(){
+  syncBox();
   if(paletteFont!==s.engine+s.font){
     paletteFont=s.engine+s.font;
     if(activeTab==='特殊文字')drawLetters();
@@ -376,17 +531,27 @@ function sync(){
     $(name).value=s[name];$(name).nextElementSibling.value=(s[name]/(name==='padding'?100:1000))+' em';
   }
   $('localInfo').hidden=s.engine!=='local';
-  $('compile').hidden=!local;$('compile').disabled=compiling||!s.tex.trim();
-  $('localInfo').firstChild.textContent=t(local?(compiling?'XeLaTeX で組版中…':'この Mac の TeX Live を使用'):'XeLaTeX を使うには、Mac で SlideMath Editor を開いてください。');
+  $('compile').hidden=!local;$('compile').disabled=!!compilingKey||!s.tex.trim();
+  $('localInfo').firstChild.textContent=t(local?(compilingKey?'XeLaTeX で組版中…':'この Mac の TeX Live を使用'):'XeLaTeX を使うには、Mac で SlideMath Editor を開いてください。');
   syncFooter();
 }
+// A new preview can start while PowerPoint is still replacing a resized box.
+function syncProgress(){
+  const active=previewPending||reflowPending||(s.engine==='local'&&compilingKey===compileKey(s));
+  const indicator=$('renderProgress'),hidden=!active;
+  if(indicator.hidden===hidden)return;
+  indicator.hidden=hidden;
+  $('viewport').setAttribute('aria-busy',String(active));
+}
 function syncFooter(){
+  syncProgress();
   const enabled=!!current&&!busy;
   $('primary').disabled=!enabled||(inOffice&&!ready);
   $('primary').firstChild.replaceWith(ico(inOffice?(target?'Check':'Plus'):'Download'));
-  $('primary').querySelector('span').textContent=t(inOffice?(target?'数式を更新':'スライドに挿入'):'SVG を保存');
+  $('primary').querySelector('span').textContent=t(inOffice?(target?(s.box?'ボックスを更新':'数式を更新'):'スライドに挿入'):'SVG を保存');
   $('asNew').hidden=!ready||!target;
   $('read').hidden=!ready;
+  $('useShape').hidden=!ready||!target?.state.box||!s.box;
   $('read').disabled=busy;
   $('asPng').hidden=!ready;
   $('pdf').hidden=!ready;
@@ -448,33 +613,36 @@ function issue(err){
 }
 const compileKey=v=>JSON.stringify([v.tex,v.font,v.bold,v.upright,v.display]);
 function queue(delay=0){
-  const id=++seq;clearTimeout(pending);current=null;syncFooter();$('problem').hidden=true;
-  if (!s.tex.trim())return hint('数式を入力してください');
-  if (s.engine==='local' && compiled?.key!==compileKey(s))return hint(compiling?'組版しています…':local?'「組版する」でプレビュー':'Mac 版で利用できます');
+  const id=++seq;clearTimeout(pending);current=null;previewPending=false;$('problem').hidden=true;
+  if (!s.tex.trim())return hint(s.box?'文章または数式を入力してください':'数式を入力してください');
+  if (s.engine==='local' && compiled?.key!==compileKey(s))return hint(compilingKey===compileKey(s)?'組版しています…':local?'「組版する」でプレビュー':'Mac 版で利用できます');
+  previewPending=!delay;syncFooter();
   pending=setTimeout(async()=>{
+    if(delay){previewPending=true;syncProgress()}
     try {
-      const r=await render(s,compiled?.svg);
+      const r=s.box?await compose(s):await render(s,compiled?.svg);
       if(id!==seq)return;
       current=r;
       previewImage(result,r,s.tex);
       result.hidden=$('zoom').hidden=false;$('hint').hidden=true;
-      $('dimensions').textContent=Math.round(r.width)+' × '+Math.round(r.height)+' pt';
-      if(r.fontDependent){$('problem').textContent=t('別の端末では一部の文字の見た目が変わることがあります。');$('problem').hidden=false}
+      $('dimensions').textContent=r.lines?(r.width/ptPerCm).toFixed(1)+' × '+(r.height/ptPerCm).toFixed(1)+' cm · '+r.lines+(english()?(r.lines===1?' line':' lines'):' 行'):Math.round(r.width)+' × '+Math.round(r.height)+' pt';
+      if(r.fontDependent&&!s.box){$('problem').textContent=t('別の端末では一部の文字の見た目が変わることがあります。');$('problem').hidden=false}
       resize();syncFooter();
     }catch(err){if(id===seq) issue(err)}
+    finally{if(id===seq){previewPending=false;syncProgress()}}
   },delay);
 }
 on('compile',async()=>{
-  if(!local||compiling)return;
+  if(!local||compilingKey)return;
   const key=compileKey(s);
-  compiling=true;sync();queue();
+  compilingKey=key;sync();queue();
   try{
     const res=await fetch('/typeset',{method:'POST',headers:{'Content-Type':'application/json','X-SlideMath':local},body:JSON.stringify({...s,tex:expandLetters(normalizeLines(unwrap(s.tex)))})});
     if(!res.ok)throw Error((await res.text())||'ローカル組版に失敗しました。');
     const svg=await res.text();
     if(key===compileKey(s)&&s.engine==='local'){compiled={key,svg};queue()}
   }catch(e){if(key===compileKey(s)&&s.engine==='local')issue(e)}
-  finally{compiling=false;sync();if(!current && key!==compileKey(s) && s.engine==='local')queue()}
+  finally{compilingKey=null;sync();if(!current && key!==compileKey(s) && s.engine==='local')queue()}
 });
 const panel=$('panel'),content=$('panelContent');
 function dialog(title){
@@ -482,6 +650,43 @@ function dialog(title){
   if(!panel.open)panel.showModal();
   panel.scrollTop=0;
 }
+function textFontDialog(){
+  dialog('本文のフォント');
+  const input=document.createElement('input');input.type='search';input.className='border';
+  input.placeholder=t('書体名で検索');input.setAttribute('aria-label',input.placeholder);
+  const list=document.createElement('div');list.className='fontList';
+  content.append(input,list);
+  const normalize=x=>x.normalize('NFKC').toLowerCase().replace(/[\s_-]/g,'');
+  function draw(){
+    const q=normalize(input.value),fragment=document.createDocumentFragment();
+    const section=name=>{const h=document.createElement('h3');h.textContent=t(name);fragment.append(h)};
+    const option=(id,title,sub,sample)=>{
+      const b=btn('',()=>{panel.close();patchBox({face:id});syncBox(true)});
+      b.dataset.face=id;press(b,s.box?.face===id);
+      const line=document.createElement('span'),caption=document.createElement('small');
+      line.textContent=title;caption.textContent=sub;
+      const preview=document.createElement('b');preview.textContent='Aa';preview.style.fontFamily='"'+sample+'"';
+      line.append(caption);b.append(line,preview);fragment.append(b);
+    };
+    if(!q){
+      section('標準フォント');
+      for(const [id,font] of Object.entries(textFonts))option(id,english()?font:fontLabels[id]||font,'',font);
+    }
+    const results=[...catalog.values()].filter(f=>!q||normalize([f.family,f.style,f.local,f.localStyle,f.ps].join(' ')).includes(q));
+    if(results.length){
+      section(t('この Mac のフォント')+' · '+results.length);
+      for(const f of results)option(f.id,faceName(f.id,english()),f.ps,f.family);
+    }
+    if(!fragment.childNodes.length)section('該当する書体はありません');
+    list.replaceChildren(fragment);list.scrollTop=0;
+  }
+  input.oninput=draw;
+  input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&input.value)list.querySelector('button')?.click()};
+  draw();input.focus();
+  if(nativeFonts)refreshFonts().then(()=>{if(panel.open&&input.isConnected)draw();syncBox()}).catch(()=>toast('フォント一覧を取得できませんでした。'));
+}
+on('macTypeface',textFontDialog);
+if(nativeFonts)refreshFonts().then(()=>syncBox()).catch(()=>{});
 function library(recent) {
   dialog(recent?'最近使った数式':'テンプレート');
   const items=recent?recents().map(t=>[t.tex,t]):templates.map(([name,tex])=>[name,{tex}]);
@@ -493,13 +698,18 @@ function library(recent) {
   for (const [name,patch] of items){
     const b=btn('',()=>{
       panel.close();
-      if(recent)mode(false,false);
+      if(recent){
+        mode(false,false);
+        if(!!patch.box!==!!s.box)switchKind(!!patch.box);
+      }
+      if(!recent&&s.box){insertText(patch.tex,false,true);return}
       set(patch);if(visual&&field.errors?.length)mode(false,false);
     });
     const label=document.createElement('span');label.textContent=recent?name:t(name);
     const img=new Image();img.alt='';b.append(label,img);b.title=patch.tex;
     gallery.append(b);
-    thumbnail(img,patch.tex,patch.font,20);
+    if(patch.box)compose(patch).then(r=>img.src=imageURL(r)).catch(()=>{});
+    else thumbnail(img,patch.tex,patch.font,20);
   }
   input.oninput=()=>[...gallery.children].forEach((b,i)=>b.hidden=!(items[i][0]+b.textContent+b.title).toLowerCase().includes(input.value.trim().toLowerCase()));
   if(recent){
@@ -551,6 +761,7 @@ on('help',()=>{
   dialog('使い方');
   if(english()){
     content.innerHTML=`<b>Editing</b><p>Use Visual to edit fractions and scripts directly. In TeX, use ↑ and ↓ to choose a command and Tab to complete it. Select text before applying a fraction or root.</p>
+    <b>Text + math</b><p>In Visual, use + Equation to insert math and Return to continue typing. In TeX, write text with $x^2$ or \\(x^2\\). Enter starts a line. Use the list buttons or start a line with - or 1. followed by a space. Enter on an empty item ends the list. Justify optimizes line breaks within each paragraph and leaves the last line ragged. Fixed keeps the exact width. Auto shrinks to the longest line up to the specified maximum. PowerPoint inserts a single picture. Reopen it in SlideMath to edit. On Mac, click the text font to search installed typefaces. With the pane open, drag a side handle to reflow. Drag a corner proportionally to scale the picture. Pending edits pause reflow. To apply a width manually, choose Use selection and Update box.</p>
     <b>Letters</b><p>Choose Letters, then pick a style and a character. To restyle existing letters, select them and choose Apply to selection. In TeX you can type \\mathbb{R}, \\mathcal{L}, \\mathscr{F} or \\mathfrak{g}.</p>
     <b>Lines</b><p>Choose Cases, Aligned or Centered. Add two columns for another alignment point. In TeX, align with &amp; and start a row with Shift + Enter.</p>
     <b>Style</b><p>Display gives operators more room. Inline keeps equations compact. Choosing a different font switches KaTeX to MathJax. On Mac, XeLaTeX runs only when you press Render. Only render source you trust.</p>
@@ -561,6 +772,7 @@ on('help',()=>{
     return;
   }
   content.innerHTML=`<b>数式の入力</b><p>「ビジュアル」では分数や添字をクリックして直接編集。「TeX」では ↑ ↓ でコマンドの候補を選択し、Tab で確定。</p>
+  <b>文章＋数式</b><p>「ビジュアル」では「＋ 数式」で式を挿入し、Return で本文に戻ります。「TeX」では数式を $…$ または \\(…\\) で囲み、Enter で改行。箇条書きや番号付きリストはボタン、または行頭に「- 」「1. 」を入力。空の項目で Enter を押すとリストを終了します。「両端揃え」では段落ごとに改行位置を調整し、最終行は左揃えになります。幅を「自動」にすると、指定した最大幅まで内容に合わせて伸び縮みします。スライドには1枚の画像として挿入されます。再編集は SlideMath から。Mac 版では本文の書体名をクリックしてフォントを検索できます。パネルを開いたままボックスの左右の辺をドラッグすると、自動で折り返します。縦横比を保って角をドラッグすると、全体を拡大・縮小できます。未反映の編集がある間は自動組版が止まります。手動で反映するには「選択幅を使う」→「ボックスを更新」。</p>
   <b>特殊文字</b><p>「特殊文字」で書体を選択し、一覧から文字をクリック。入力済みの文字を変えるには、対象の文字を選択して「選択範囲に適用」をクリック。TeX で黒板文字の ℝ を入力するには \\mathbb{R} を使います。</p>
   <b>場合分けと複数行の式</b><p>「複数行」から「場合分け」「位置揃え」「中央揃え」のいずれかを選択。等号を2か所で揃えるには「位置揃え」で「2列を追加」をクリック。TeX では &amp; で列を区切り、Shift + Return で改行。</p>
   <b>組版とフォント</b><p>大きく見せたい式には「ディスプレイ」、文中に収めたい式には「インライン」を選択。KaTeX で別のフォントを選ぶと MathJax に切り替わります。XeLaTeX では式の出所を確認してから「組版する」をクリックしてください。</p>
@@ -601,6 +813,7 @@ async function read(force=false) {
   try{
     const selected=await ppt.selection();
     if(id!==selectionSeq||busy)return;
+    lastSelection=selected;
     if(!selected){
       target=null;syncFooter();officeHelp();
       if(force)toast('SlideMath Editor で挿入した数式を1つ選んでください。');
@@ -631,7 +844,7 @@ async function send(newShape=false,raster=false){
   busy=true;selectionSeq++;syncFooter();officeHelp('スライドに反映しています…');
   try {
     const saved=await ppt.insert(prev,current,old,raster);
-    target=saved.target;dirty=s!==prev;remember(prev);
+    target=lastSelection=saved.target;dirty=s!==prev;remember(prev);
     toast(english()?(old?'Updated':'Inserted')+' as '+(saved.raster?'PNG':'SVG'):(saved.raster?'PNG':'SVG')+' で'+(old?'更新':'挿入')+'しました');officeHelp();
     try{await ppt.enableOnWrite(checkVersion)}catch(e){officeHelp(e.message===legacyHint?legacyHint:'数式を保存しました。次回は［ホーム］から SlideMath を開いてください。')}
   }catch(e){officeHelp(e.message)}
@@ -686,28 +899,64 @@ window.addEventListener('keydown',e=>{
   if(e.key==='Enter'){
     e.preventDefault();if(!current && s.engine==='local')$('compile').click();else $('primary').click();
   }
-  if(e.key.toLowerCase()==='z'&& !visual){
+  if(e.key.toLowerCase()==='z'&& (!visual||s.box)){
     e.preventDefault();$(e.shiftKey?'redo':'undo').click();
   }
 },true);
 mode(false,false);sync();queue();
+let paneVisible=true;
+const follow=$('followWidth');
+try{follow.checked=localStorage.getItem('slidemath.reflow')!=='off'}catch{}
+follow.onchange=()=>{try{localStorage.setItem('slidemath.reflow',follow.checked?'on':'off')}catch{}};
+function canFollow(){
+  return ready&&follow.checked&&paneVisible&&!document.hidden&&!panel.open&&!dirty&&s.box&&target?.state.box;
+}
+const badge=resizeBadge(inOffice&&mac);
+window.addEventListener('pagehide',()=>badge(false));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)badge(false)});
+const reflowTick=monitorReflow({
+  getTarget:()=>!busy&&canFollow()?target:null,
+  readSize:ppt.selectedSize,
+  progress:active=>{reflowPending=active;syncProgress();badge(active)},
+  report:()=>officeHelp('自動組版を一時停止しました。幅を確認して更新してください。'),
+  async reflow(old,rect,width){
+    const before=s;
+    const next={...before,box:{...before.box,width,auto:false}};
+    const valid=()=>!!canFollow()&&target===old&&s===before;
+    const rendered=await compose(next);
+    if(!valid()||busy)return;
+    busy=true;selectionSeq++;syncFooter();
+    try{
+      const saved=await ppt.insert(next,rendered,old,old.raster,{rect,valid});
+      target=lastSelection=saved.target;
+      if(s===before){
+        s=next;current=rendered;syncBox(true);queue();
+      }else dirty=true;
+      officeHelp();toast('再組版しました',1300);
+    }catch(error){
+      officeHelp(t('自動組版を一時停止しました。幅を確認して更新してください。')+' '+t(error.message));
+    }finally{busy=false;syncFooter()}
+  }
+});
 if(inOffice){
   officeHelp('PowerPoint に接続しています…');
   let timer,notify=()=>{};
   ppt.connect(()=>{notify();clearTimeout(timer);timer=setTimeout(()=>read(),130)}).then(()=>{
     useOffice(Office.context);ready=true;syncFooter();officeHelp();
+    const watcher=setInterval(reflowTick,330);
+    window.addEventListener('pagehide',()=>clearInterval(watcher),{once:true});
     notify=ppt.listenForFormula(mac,async()=>{
       clearTimeout(timer);
       await read();
-      if(ppt.openMode()==='double' && !dirty && !panel.open && target) (visual?field:code).focus({preventScroll:true});
-    },visible=>{if(visible){resize();read()}});
+      if(ppt.openMode()==='double' && !dirty && !panel.open && target) inputFocus().focus({preventScroll:true});
+    },visible=>{paneVisible=visible;if(visible){resize();read()}});
     // A user may have selected a formula while Office.js was still loading.
     read().then(()=>{if(target&&ppt.openMode()==='select')notify()});
   }).catch(e=>officeHelp(e.message));
 }
 
 function rowsDialog(kind) {
-  const desc=kinds[kind],existing=parseBlock(normalizeLines(unwrap(s.tex)),kind);
+  const desc=kinds[kind],existing=!s.box&&parseBlock(normalizeLines(unwrap(s.tex)),kind);
   const at=[code.selectionStart,code.selectionEnd];
   const multi=kind==='aligned';
   let cols=existing?.rows[0]?.length||desc.labels.length;
@@ -791,7 +1040,8 @@ function rowsDialog(kind) {
     const block=value();
     if(!block)return;
     panel.close();
-    if(append){
+    if(s.box){if(!visual)code.setSelectionRange(...at);insertText(block,false,true)}
+    else if(append){
       mode(false,false);code.setSelectionRange(...at);insertText(block);
     }else{
       set({tex:block});
@@ -802,7 +1052,7 @@ function rowsDialog(kind) {
   const actions=document.createElement('div');actions.className='row applyBlock';
   const use=btn(existing?'編集を反映':'この式を使う',()=>apply(false));
   const insert=btn('カーソル位置に挿入',()=>apply(true));
-  insert.hidden=!!existing||visual||!s.tex.trim();
+  insert.hidden=!!existing||visual||!!s.box||!s.tex.trim();
   actions.append(insert,use);editor.append(actions);
   let revision=0;
   async function refresh(){
@@ -811,6 +1061,7 @@ function rowsDialog(kind) {
     add.disabled=lines.children.length>=40;
     lines.querySelectorAll('button').forEach(x=>x.disabled=lines.children.length<=1);
     use.disabled=insert.disabled=!tex;
+    preview.setAttribute('aria-busy',String(!!tex));
     if(!tex){preview.textContent=t('数式を入力してください');return}
     try{
       const r=await render({...s,engine:s.engine==='katex'?'katex':'mathjax',tex,size:20,weight:0});
@@ -818,6 +1069,8 @@ function rowsDialog(kind) {
       const img=new Image();previewImage(img,r,tex);preview.replaceChildren(img);
     }catch{
       if(id===revision)preview.textContent=t('入力内容を確認してください');
+    }finally{
+      if(id===revision)preview.setAttribute('aria-busy','false');
     }
   }
   editor.addEventListener('input',refresh);
@@ -859,4 +1112,5 @@ if(!inOffice){
   $('legacy').hidden=false;
   on('legacy',legacyDialog);
   if(location.hash==='#startup')legacyDialog();
+  if(location.hash==='#text'||document.body.dataset.example==='text')switchKind(true);
 }

@@ -1,6 +1,7 @@
 import {PDFDocument,PDFString,PDFHexString,TextRenderingMode,pushGraphicsState,popGraphicsState,beginText,endText,setTextRenderingMode,setTextMatrix,setFontAndSize,showText} from 'pdf-lib';
 import {parse} from 'opentype.js';
 import {ttfs} from 'tex-fonts';
+import {splitText} from './text-box.js';
 import {searchText} from './plain-math.js';
 
 const hex=n=>n.toString(16).padStart(4,'0').toUpperCase();
@@ -51,7 +52,10 @@ export async function searchablePDF(input,deck,mode='plain'){
     if(slide.formulas.length && (Math.abs(sx/sy-1)>0.015||page.getRotation().angle%360!==0))
       throw Error('スライドと PDF の向きや縦横比が異なります。');
     for(const f of slide.formulas){
-      let text=searchText(f.tex,mode);
+      let text;
+      if(f.mixed&&mode!=='tex'){
+        text=splitText(f.tex,true).map(run=>run.tex!=null?(searchText(run.tex,mode)||run.tex):run.text).join('').replace(/[\n\r\t]+/g,' ');
+      }else text=searchText(f.tex,mode);
       if(!text){text=searchText(f.tex,'tex');fallback++}
       if(text)jobs.push({page,text,cx:box.x+f.cx*sx,cy:box.y+box.height-f.cy*sy,w:f.width*sx,h:f.height*sy,angle:-f.rotation});
     }

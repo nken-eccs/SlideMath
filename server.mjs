@@ -1,7 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import {randomBytes} from 'node:crypto';
-import {spawn} from 'node:child_process';
+import {spawn,execFile} from 'node:child_process';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {homedir} from 'node:os';
@@ -15,7 +15,7 @@ const read=p=>fs.readFileSync(path.join(root,'dist',p));
 const token=randomBytes(32).toString('hex');
 const launcher=!preview && process.argv.includes('--menu') && process.env.SLIDEMATH_LAUNCHER;
 const waiting=new Set();
-let stopTimer;
+let stopTimer,resizeId=0;
 if (launcher) {
   process.stdin.on('data',data=>{
     if(data.includes(68)) for(const reply of [...waiting])reply(Date.now());
@@ -54,10 +54,39 @@ const pages=new Map();
 for(const name of ['office.html','index.html','app.js','ui.css','icon-16.png','icon-32.png','icon-64.png','icon-80.png']){
   const render=()=>{const data=read(name);
   const meta=(available?'<meta name="tex-service" content="'+token+'">':'')+
+      (launcher?'<meta name="font-service" content="'+token+'">':'')+
       (launcher && name==='office.html'?'<meta name="mac-service" content="'+token+'">':'');
   const page=name.endsWith('.html') ? data.toString().replace('</head>',meta+'</head>'):data;
   return page;};
   pages.set('/'+name,{render,type:mime[name.split('.').pop()]});
+}
+// Both endpoints require the same loopback origin and per-launch nonce as
+// local TeX. The webview cannot supply a command, flags, or a font file path.
+let listing,shaping=0;
+async function fonts(req,end,list){
+  if(!list&&shaping>=3)return end(429,'Busy');
+  if(!list)shaping++;
+  try{
+    const chunks=[];
+    let total=0;
+    for await(const chunk of req){
+      if((total+=chunk.length)>128*1024)return end(413,'Request too large');
+      chunks.push(chunk);
+    }
+    function invoke(){
+      return new Promise((resolve,reject)=>{
+        const child=execFile(launcher,[list?'--list-fonts':'--text-paths'],
+          {timeout:12000,maxBuffer:24*1024*1024,encoding:'buffer'},
+          (error,data)=>error?reject(error):resolve(data));
+        child.stdin.on('error',()=>{});
+        child.stdin.end(Buffer.concat(chunks));
+      });
+    }
+    if(list&&!listing)listing=invoke().finally(()=>{listing=null});
+    const data=await (list?listing:invoke());
+    return end(200,data,'application/json');
+  }catch{return end(422,'Font unavailable')}
+  finally{if(!list)shaping--}
 }
 let running=false;
 async function handle(req,res){
@@ -75,6 +104,17 @@ async function handle(req,res){
   }
   if (req.method!=='POST')return end(404,'Not found');
   if(req.headers.origin!==(preview?'http':'https')+'://'+host||req.headers['x-slidemath']!==token)return end(403,'Forbidden');
+  // A late finish from one presentation must not hide a newer resize.
+  if(launcher && url==='/reflow/start'){
+    process.stdout.write('+');
+    return end(200,String(++resizeId));
+  }
+  if(launcher && url==='/reflow/stop'){
+    if(req.headers['x-reflow-id']===String(resizeId))process.stdout.write('-');
+    return end(204,'');
+  }
+  if(launcher && (url==='/fonts'||url==='/text-paths') && req.headers['content-type']==='application/json')
+    return fonts(req,end,url==='/fonts');
   if (launcher && url==='/save-pdf' && req.headers['content-type']==='application/pdf')return savePDF(req,end);
   if (launcher && url==='/activation') {
     if(waiting.size>=30)return end(429,'Too many windows');

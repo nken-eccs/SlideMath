@@ -42,7 +42,7 @@ if ! /usr/bin/security verify-cert -c "$base/localhost.pem" -p ssl -s localhost 
   /usr/bin/security add-trusted-cert -r trustRoot -p ssl -s localhost -k "$keychain" "$base/localhost.pem"
 fi
 /usr/bin/security verify-cert -c "$base/localhost.pem" -p ssl -s localhost -L
-cp src/model.js "$base/src/"
+cp src/text-box.js src/model.js "$base/src/"
 cp server.mjs local-tex.mjs package.json "$base/"
 cp dist/*.png dist/*.html dist/app.js dist/ui.css "$base/dist/"
 cp manifest.xml "$current"

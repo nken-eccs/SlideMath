@@ -25,6 +25,20 @@ header{height:var(--head);padding:0 25px;justify-content:space-between;border-bo
 main{height:calc(100vh - var(--head));height:calc(100dvh - var(--head));display:grid;grid-template-columns:minmax(0,1fr) clamp(370px,32%,450px)}
 #stage{--dots:#e2e5ec;--stage:#fafbfc;position:relative;overflow:hidden;background:radial-gradient(circle at 1px 1px,var(--dots) .85px,transparent 1px) center/19px 19px,var(--stage);color:#58667f;user-select:none;-webkit-user-select:none}
 .stagehead{position:absolute;z-index:1;top:18px;left:26px;right:20px;pointer-events:none;font-size:12px;font-weight:500;letter-spacing:.04em}
+/* The preview stays light in both themes. Keep the indicator off the artwork.
+   A CSS delay avoids flashes on fast renders without delaying the result. */
+#renderProgress,.rowPreview[aria-busy=true]::after{
+  width:15px;height:15px;flex:none;border:2px solid #dcdaf4;border-top-color:#584bd5;
+  border-right-color:#584bd5;border-radius:50%;pointer-events:none;
+  animation:renderSpin .78s linear infinite,renderIn .1s ease-out .14s both;
+}
+#renderProgress{margin-inline-start:4px}
+.rowPreview[aria-busy=true]::after{content:"";position:absolute;top:9px;right:9px}
+@keyframes renderSpin{to{transform:rotate(1turn)}}
+@keyframes renderIn{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  #renderProgress,.rowPreview[aria-busy=true]::after{animation:renderIn 0s .14s both}
+}
 #stage .stagehead button{pointer-events:auto;color:inherit}
 #stage .stagehead button:hover,#zoom button:enabled:hover{background:#e9ecf5;color:#493bc4}
 #zoom button{color:#485369}
@@ -179,6 +193,8 @@ html,body,header{background:#fff;color-scheme:light}
 @media (max-width:740px) and (max-height:755px) {
   :root{--head:43px;--gap:8px;--sz:30px}
   #stage:not(.full){height:clamp(100px,16.4vh,119px)}
+  #stage:not(.full) .stagehead{top:1px}
+  #stage:not(.full) #renderProgress{width:13px;height:13px}
   #stage:not(.full) #viewport{inset:24px 14px 7px}
   #control{padding-block:9px}
   #entry{margin-top:6px}
@@ -199,7 +215,7 @@ html,body,header{background:#fff;color-scheme:light}
 #symbols .blockButton{grid-column:span 2;gap:6px;font-size:12px;color:#37435c}
 .blockButton img{width:32px;height:27px;object-fit:contain}
 .multinote{grid-column:1/-1;text-align:center;font-size:11.5px;line-height:1.65;padding:6px 0;color:var(--muted)}
-.rowPreview{display:flex;align-items:center;justify-content:center;min-height:105px;max-height:190px;background:#fafbfc;border-radius:10px;margin-bottom:15px;color:#58667f;font-size:12px;overflow:hidden;padding:12px}
+.rowPreview{position:relative;display:flex;align-items:center;justify-content:center;min-height:105px;max-height:190px;background:#fafbfc;border-radius:10px;margin-bottom:15px;color:#58667f;font-size:12px;overflow:hidden;padding:12px}
 .rowPreview img{max-width:100%;max-height:166px}
 .rowsEditor{font-size:12px;color:var(--muted)}
 .rowsEditor label{display:block;margin-bottom:9px}
@@ -318,3 +334,90 @@ html:lang(en) #symbols .blockButton{font-size:11.5px;gap:4px}
 @media(max-width:370px){#letterRange button{padding:0 6px}.letterGrid button{height:31px;padding:5px 4px}#letterFamily{padding:0 7px;gap:5px}}
 @media(max-width:340px){#letterFamily{font-size:11.5px}#letterFamily img{width:19px}#letterRange button{min-width:30px;padding:0 5px}.letterTools{gap:5px}.letterGrid{gap:3px}.letters{gap:6px}}
 @media(max-width:310px){#letterFamily img{display:none}#letterFamily{padding:0 5px}#tabs button{font-size:10.5px}}
+
+/* Content type and input method are independent. Keep layout controls
+   reachable in a narrow Office pane. */
+#kinds{margin-bottom:12px}
+#kinds button{font-size:13px;gap:7px}
+#kinds svg{width:16px}
+body:not(.mixed) .boxOnly,.mixed :is(.mathOnly,[data-engine="local"]){display:none!important}
+.mixed #entry>div#prose{max-height:188px;overflow:auto}
+#rich{padding:11px 12px;min-height:100px;line-height:1.95;font-size:16px;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;caret-color:var(--accent)}
+#rich:empty:before{content:"文章を入力";color:var(--muted);pointer-events:none}
+:lang(en) #rich:empty:before{content:"Type text"}
+#rich:after{content:"\200b"}
+#rich .mathSlot{display:inline-block;max-width:100%;vertical-align:middle;line-height:1;margin:0 .16em}
+#rich math-field{display:inline-block;vertical-align:baseline;width:auto;min-width:1em;max-width:100%;line-height:1.1;padding:0 .12em;background:var(--tint,#eeedff);color:inherit;font-size:1.12em;border-radius:5px;overflow-x:auto}
+#rich math-field:focus-within{outline:1px solid var(--accent)}
+#rich math-field::part(content){padding:1px}
+#insertBar{justify-content:space-between;margin-top:5px;gap:8px}
+#addMath{color:var(--accent);background:var(--tint,#eeedff);padding:0 8px;gap:3px;min-height:27px;font-size:12px}
+#addMath svg{width:14px}
+.mixed #styles{margin-top:14px;padding-top:7px}
+.mixed .setting{margin-top:10px}
+.mixed #symbols>button{height:34px}
+.mixed #tabs{margin:6px 0 8px}
+.mixed #font{font-size:12px;padding:0 8px}
+.mixed #fontMenu{left:0;right:auto;min-width:218px}
+.mixed #fontMenu button{gap:3px}
+.mixed #paper:has(img:not([hidden])){outline:1px dashed #969cc875;outline-offset:4px;background:#fff}
+#textFont{flex:1;min-width:0;width:0;padding:0 5px;background:var(--field,white);color:inherit;font:inherit;font-size:12px}
+#boxLayout :is(input[type=range],.seg){flex:1;min-width:0;accent-color:var(--accent)}
+#boxLayout .seg button{padding-inline:4px}
+#boxLayout .seg svg{width:16px}
+#boxLayout .row{gap:8px}
+#boxLayout .widthRail{margin:7px 0 0 73px;min-height:14px}
+#useShape{font-size:11px;padding:0 4px;min-height:20px;color:var(--accent)}
+#boxLayout{padding-bottom:13px;margin-bottom:13px;border-bottom:1px solid var(--line)}
+.mixed label.unit{display:flex;align-items:center;justify-content:center;width:78px;flex:none;padding:0 5px 0 2px;gap:2px;color:var(--muted);font-size:12px}
+.mixed .setting>label.unit{width:65px}
+.unit input{text-align:center;width:100%;min-width:0;color:var(--control,#192238);font-size:13px;font-variant-numeric:tabular-nums}
+.unit input::-webkit-inner-spin-button{margin-left:0;width:10px}
+.textInk{width:23px;height:23px;cursor:pointer;border-radius:50%;overflow:hidden;flex:none;outline:1px solid var(--line);outline-offset:2px;margin:0 3px}
+.textInk::-webkit-color-swatch-wrapper{padding:0}
+.textInk::-webkit-color-swatch{border:none;border-radius:50%}
+.mixed #dimensions{white-space:nowrap}
+.mixed #entry>div:not(#complete){min-height:95px}
+.mixed #code,.mixed #paint{line-height:1.8;letter-spacing:0;font-size:14px}
+@media(max-width:740px){
+ #kinds{margin-bottom:8px}
+ .mixed #entry>div:not(#complete),#rich{min-height:78px}
+ .mixed #fontMenu{min-width:191px}
+ .mixed #fontMenu button{font-size:11px;padding-inline:6px}
+ .mixed .setting{gap:6px;margin-top:8px}
+ .mixed .setting>label.unit{width:58px}
+ #boxLayout .widthRail{margin-left:62px}
+ #boxLayout{padding-bottom:9px;margin-bottom:9px}
+ #rich{font-size:15px;padding:8px 10px}
+ .mixed #code,.mixed #paint{font-size:13px}
+}
+@media(max-width:340px){
+ #kinds button{font-size:12px}
+ #boxLayout .widthRail{margin-left:53px}
+ .mixed .setting>label.unit{width:52px}
+ #boxLayout .seg button{font-size:11px}
+}
+
+
+.mixed:not(.showPalette) :is(#symbols,#tabs){display:none}
+#toggleSymbols{font-size:12px;min-height:27px;padding:0 6px;gap:3px}
+#toggleSymbols[aria-pressed=true]{background:var(--tint,#eeedff);color:var(--accent)}
+.mixed #boxLayout .widthRail{margin-top:5px}
+.mixed #stage:not(.full) #viewport{margin:0 6px}
+
+#insertBar .icon{color:var(--muted);height:27px}
+#insertBar .icon:hover{color:var(--accent)}
+
+#macTypeface{display:flex;justify-content:space-between;min-width:0;flex:1;gap:5px;padding:0 8px;color:inherit;background:var(--field,white);font-size:12px;font-weight:450}
+#macTypeface span{overflow:hidden;text-overflow:ellipsis}
+#macTypeface svg{width:14px;color:var(--muted)}
+.fontList{max-height:58vh;overflow:auto;overscroll-behavior:contain;margin-top:10px}
+#panelContent .fontList h3{font-weight:600;padding:10px 7px 5px;margin:0;font-size:11px;letter-spacing:.04em}
+.fontList button{width:100%;text-align:left;justify-content:space-between;min-height:37px;padding:7px 8px;content-visibility:auto;contain-intrinsic-size:auto 46px}
+.fontList button[aria-pressed=true]{background:var(--tint,#eeedff);color:var(--accent)}
+.fontList button span{white-space:normal;overflow-wrap:anywhere}
+.fontList button small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+.fontList button b{font-size:20px;font-weight:400}
+#resizeOptions{flex-wrap:wrap;margin-top:5px;margin-left:clamp(0px,calc((100vw - 330px) * .5),65px);justify-content:space-between}
+#resizeOptions label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);cursor:pointer}
+#followWidth{accent-color:var(--accent)}

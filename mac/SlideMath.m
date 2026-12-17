@@ -2,6 +2,8 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <signal.h>
 
+void showReflowBadge(BOOL active);
+
 static NSString *label(NSString *ja, NSString *en) {
     return [[NSLocale.preferredLanguages.firstObject lowercaseString] hasPrefix:@"ja"] ? ja : en;
 }
@@ -50,6 +52,8 @@ static NSString *label(NSString *ja, NSString *en) {
     [self activationChanged:nil];
 }
 - (void)activationChanged:(NSNotification *)note {
+    if(self.stopping || ![NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier.lowercaseString
+            isEqualToString:@"com.microsoft.powerpoint"])showReflowBadge(NO);
     self.gesture.hidden = !self.requested;
     if (self.mouseMonitor) {
         [NSEvent removeMonitor:self.mouseMonitor];
@@ -112,11 +116,16 @@ static NSString *label(NSString *ja, NSString *en) {
     self.requests.fileHandleForReading.readabilityHandler=^(NSFileHandle *handle) {
         NSData *data = handle.availableData;
         if (!data.length) { handle.readabilityHandler=nil; return; }
-        BOOL active = ((const char *)data.bytes)[data.length-1] == '1';
+        // Pipe reads can contain several gesture and reflow commands.
         dispatch_async(dispatch_get_main_queue(), ^{
-            if(weak.requested != active){
-                weak.requested=active;
-                [weak activationChanged:nil];
+            const char *bytes=data.bytes;
+            for(NSUInteger i=0;i<data.length && !weak.stopping;i++){
+                char c=bytes[i];
+                if(c=='+' || c=='-') showReflowBadge(c=='+');
+                if((c=='0'||c=='1') && weak.requested!=(c=='1')){
+                    weak.requested=c=='1';
+                    [weak activationChanged:nil];
+                }
             }
         });
     };
@@ -173,8 +182,12 @@ static int savePDF(void) {
     if (![panel.URL.pathExtension.lowercaseString isEqualToString:@"pdf"]) return 1;
     return [data writeToURL:panel.URL options:NSDataWritingAtomic error:NULL] ? 0 : 1;
 }
+int listFonts(void);
+int textPaths(void);
 int main(int argc, const char *argv[]){
     @autoreleasepool {
+        if(argc == 2 && !strcmp(argv[1], "--list-fonts")) return listFonts();
+        if(argc == 2 && !strcmp(argv[1], "--text-paths")) return textPaths();
         if(argc == 2 && !strcmp(argv[1], "--save-pdf")) return savePDF();
         signal(SIGPIPE,SIG_IGN);
         NSApplication *app = NSApplication.sharedApplication;

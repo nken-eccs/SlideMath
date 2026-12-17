@@ -49,7 +49,9 @@ function engine(font) {
       maxBuffer:16384,
       formatError(_,err){throw Error(err.message)}
     });
-    const output = new SVG({fontData:fonts[font],fontCache:'none'});
+    // MathJax 4 otherwise emits sibling SVGs around inline operators.
+    // PowerPoint needs the complete equation as one atomic image.
+    const output = new SVG({fontData:fonts[font],fontCache:'none',linebreaks:{inline:false}});
     docs.set(font,mathjax.document('',{InputJax:input,OutputJax:output}));
   }
   return docs.get(font);
@@ -132,7 +134,8 @@ export async function render(value,localSVG) {
   out.setAttribute('width',round(width*4/3)+'px');
   out.setAttribute('height',round(height*4/3)+'px');
   out.append(...svg.childNodes);
-  return {svg:new XMLSerializer().serializeToString(out),width,height,fontDependent:!!out.querySelector('text')};
+  const baseline=((svg.baseline??0)-box[1])*state.size/unit;
+  return {baseline,svg:new XMLSerializer().serializeToString(out),width,height,fontDependent:!!out.querySelector('text')};
 }
 export function imageURL(result) { return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(result.svg) }
 export async function png(result) {

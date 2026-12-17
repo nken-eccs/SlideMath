@@ -113,6 +113,11 @@ test('Editor and SVG regression',async t=>{
     }));
     const errors=[];let count=0;
     for(const [engine,font]of [['katex','newcm'],...Object.keys(FONTS).map(f=>['mathjax',f])]) {
+      // A valid first path is insufficient. MathJax can split at an
+      // inline equality and leave everything after E in a sibling SVG.
+      const inline=await render({...initial,engine,font,tex:'E=\\frac{1}{2}mv^2',display:false,size:23});
+      if((inline.svg.match(/<path\b/g)||[]).length<7 || !inline.svg.includes('<rect') || inline.width<75)
+        errors.push([engine,font,'incomplete inline equation',inline.width]);
       for(const display of [true,false])for(const [title,tex] of [...templates,...letters,...Object.values(palettes).flat(),...['f','j','\\hat{f}','Q_j^f','\\mathit{f}','\\overline{AB}'].map(v=>[v,v])]){
         try{
           const r=await render({...initial,engine,font,tex,display,padding:display?4:0});

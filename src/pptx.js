@@ -69,7 +69,7 @@ export function slidesFromPackage(data) {
         if(!rec)continue;
         const box=transform(matrix,xf,false);
         if(!box||box.cx<0||box.cx>width||box.cy<0||box.cy>height)continue;
-        slide.formulas.push({...box,tex:rec.state.tex});
+        slide.formulas.push({...box,tex:rec.state.tex,...(rec.state.box?{mixed:true}:{})});
       }
     }
     read(child(child(root,'cSld'),'spTree'),new DOMMatrix());

@@ -22,10 +22,11 @@
   <section id="stage" aria-label="プレビュー">
     <div class="stagehead row">
       <span id="previewLabel">プレビュー</span>
+      <span id="renderProgress" role="progressbar" aria-label="組版しています…" hidden></span>
       <span class="spacer"></span>
       <button id="expand" class="icon" aria-label="拡大表示" title="拡大表示"><i data-icon="Maximize2"></i></button>
     </div>
-    <div id="viewport"><div id="sheet"><img id="result" alt="" draggable="false" hidden></div></div>
+    <div id="viewport" aria-busy="false"><div id="sheet"><div id="paper"><img id="result" alt="" draggable="false" hidden></div></div></div>
     <div id="hint">読み込み中…</div>
     <div id="zoom" class="row">
       <button class="icon" id="minusZoom" title="縮小" aria-label="縮小"><i data-icon="Minus"></i></button>
@@ -38,6 +39,10 @@
   </section>
   <aside>
     <div id="control">
+      <div class="seg" id="kinds" role="group" aria-label="入力内容">
+        <button id="equationMode" aria-pressed="true"><i data-icon="Sigma"></i>数式</button>
+        <button id="mixedMode" aria-pressed="false"><i data-icon="Text"></i>文章＋数式</button>
+      </div>
       <div class="row tools">
         <div class="seg" id="modes">
           <button id="visual"><i data-icon="Sigma"></i>ビジュアル</button>
@@ -54,8 +59,12 @@
           <textarea id="code" maxlength="6000" placeholder="TeX を入力（例 E=mc^2）" aria-label="TeX 入力" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
         </div>
         <div id="visualBox" hidden></div>
+        <div id="prose" hidden><div id="rich" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="文章と数式"></div></div>
         <div id="complete" hidden></div>
       </div>
+      <div class="boxOnly row" id="insertBar"><button id="addMath"><i data-icon="Plus"></i>数式</button><button id="toggleSymbols" aria-pressed="false">記号</button><span class="spacer"></span>
+        <button id="bullets" class="icon" title="箇条書き" aria-label="箇条書き"><i data-icon="List"></i></button>
+        <button id="numbers" class="icon" title="番号付きリスト" aria-label="番号付きリスト"><i data-icon="ListOrdered"></i></button></div>
       <p id="problem" hidden role="alert"></p>
       <div id="tabs" class="row"></div>
       <div id="symbols"></div>
@@ -63,16 +72,50 @@
         <div class="row styleHeading"><h2>スタイル</h2><span class="spacer"></span>
           <button id="reset" title="書式を初期値に戻す"><i data-icon="RotateCcw"></i>リセット</button>
         </div>
+        <div class="boxOnly" id="boxLayout">
+          <div class="setting"><label for="boxWidth" id="widthTitle">幅</label>
+            <div class="row">
+              <div class="seg" id="widthMode"><button id="fixedWidth">固定</button><button id="autoWidth" title="指定した幅を上限に、内容に合わせて調整">自動</button></div>
+              <label class="border unit"><input id="boxWidth" type="number" min="1" max="60" step="0.1" aria-label="幅（cm）">cm</label>
+            </div>
+          </div>
+          <div class="row widthRail"><input type="range" min="1" max="34" step=".1" id="widthRange" aria-label="ボックスの幅"></div>
+          <div class="row" id="resizeOptions" hidden>
+            <label><input type="checkbox" id="followWidth" checked>幅の変更に合わせて再組版</label>
+            <button id="useShape" hidden>選択幅を使う</button>
+          </div>
+          <div class="setting"><label>行送り</label>
+            <div class="row"><div class="seg" id="alignment">
+              <button data-align="left" title="左揃え" aria-label="左揃え"><i data-icon="AlignLeft"></i></button>
+              <button data-align="center" title="中央揃え" aria-label="中央揃え"><i data-icon="AlignCenter"></i></button>
+              <button data-align="right" title="右揃え" aria-label="右揃え"><i data-icon="AlignRight"></i></button>
+              <button data-align="justify" title="両端揃え" aria-label="両端揃え"><i data-icon="AlignJustify"></i></button>
+            </div>
+            <label class="border unit"><input id="leading" type="number" min="1" max="3" step="0.05" aria-label="行送り">em</label></div>
+          </div>
+          <div class="setting"><label for="gap">数式前後</label>
+            <div class="row"><input id="gapRange" type="range" min="0" max="1" step="0.025" aria-label="数式前後のアキ"><label class="border unit"><input id="gap" type="number" min="0" max="1" step="0.025">em</label></div>
+          </div>
+        </div>
         <div class="setting"><label>組版</label><div class="seg" id="engines">
           <button data-engine="katex" title="KaTeX で組版する">KaTeX</button>
           <button data-engine="mathjax" title="MathJax で組版する">MathJax</button>
           <button data-engine="local" title="この Mac にある TeX Live で組版する">XeLaTeX</button>
         </div></div>
         <div id="localInfo" hidden><span></span><button id="compile"><i data-icon="Play"></i>組版する</button></div>
-        <div class="setting"><label for="font">フォント</label><div class="popupWrap">
+        <div class="setting boxOnly"><label for="textFont">本文</label>
+          <select id="textFont" class="border"></select>
+          <button id="macTypeface" class="border" hidden aria-haspopup="dialog" title="本文フォントを検索"><span></span><i data-icon="ChevronDown"></i></button>
+          <label class="unit border"><input id="textScale" type="number" min="50" max="200" step="1" aria-label="本文の倍率">%</label>
+          <input type="color" class="textInk" id="textInk" aria-label="本文の色" title="本文の色">
+        </div>
+        <div class="setting"><label for="font" id="mathLabel">フォント</label><div class="popupWrap">
           <button id="font" class="border" aria-haspopup="true"><span></span><i data-icon="ChevronDown"></i></button>
           <div class="menu" id="fontMenu" hidden></div>
-        </div></div>
+        </div>
+          <label class="unit border boxOnly"><input id="mathScale" type="number" min="50" max="200" step="1" aria-label="数式の倍率">%</label>
+          <input type="color" class="textInk boxOnly" id="mathInk" aria-label="数式の色" title="数式の色">
+        </div>
         <div class="setting"><label for="size">サイズ</label>
           <div class="row">
             <div id="stepper" class="border row">
@@ -85,8 +128,8 @@
             <button class="icon border" id="upright" aria-label="立体" title="変数を斜体にせず、まっすぐに表示する"><b>A</b></button>
           </div>
         </div>
-        <div class="setting"><label>文字色</label><div id="colors"></div></div>
-        <div class="setting"><label>形式</label>
+        <div class="setting mathOnly"><label>文字色</label><div id="colors"></div></div>
+        <div class="setting mathOnly"><label>形式</label>
           <div class="seg" id="formats"><button id="display">ディスプレイ</button><button id="inline">インライン</button></div>
         </div>
         <details id="fine">

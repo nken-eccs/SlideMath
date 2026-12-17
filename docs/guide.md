@@ -22,6 +22,26 @@ The installer and app use ad hoc signatures. They have no Developer ID signature
 
 SlideMath inserts transparent SVG images. Anyone can view them. The original TeX and formatting live in the shape’s tags, so editing requires SlideMath. Images pasted from exported SVG or PNG files lack these tags. Updating replaces the shape, so check links and animations afterward. Ungroup grouped equations before editing.
 
+<a id="text-math"></a>
+## Text with inline equations
+
+Choose **Text + math** to combine prose and inline math in one box. The two modes keep separate drafts while you edit.
+
+- **Visual** lets you type text, click **+ Equation**, edit the math and press Return to resume typing. The dollar key also toggles math input.
+- **TeX** accepts text such as `A circle of radius $r$ has area $\pi r^2$.` You can also use `\(…\)` for math or `\$` for a literal dollar sign.
+- **Lists** start with the toolbar buttons, a dash and a space, or a number followed by a period and a space. Press Return to continue. Return on an empty item ends the list.
+- **Fixed** wraps at the specified width. **Auto** fits the longest line up to the maximum width. Height follows the content. If a formula exceeds the width on its own, widen the box or reduce the math scale.
+- **Justify** chooses line breaks across the paragraph and keeps the final line left aligned. Return starts a new paragraph.
+- **Style** includes separate typefaces, scales and colors for text and math. Each typeface keeps its own scale within the box. Default spacing is 0.25 em. Text boxes support KaTeX and MathJax.
+
+On Mac, click the typeface next to **Text** to search by English or Japanese name, weight or style. SlideMath saves ordinary letters from **Fonts on this Mac** as SVG outlines. Editing requires the original font. Presets and emoji may look different on other devices.
+
+Select a SlideMath box in PowerPoint and keep the pane open. Drag the middle handle on either side. After you release it, the text wraps to the new fixed width, keeping the type size and adjusting the height. Drag a corner proportionally to scale the picture with its existing line breaks.
+
+On Mac, a small spinner appears near the pointer when SlideMath detects a width change. The spinner stays outside the presentation and PDF. Pointer coordinates are never logged or sent to the add-in.
+
+**Reflow on resize** is on by default. Pending edits in the pane pause automatic updates. To reflow manually, choose **Use selection** and then **Update box**. Each update replaces the picture, so links or animations may need to be restored.
+
 <a id="fonts"></a>
 ## Engines and fonts
 

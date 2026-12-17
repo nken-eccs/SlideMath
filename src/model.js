@@ -1,3 +1,4 @@
+import {cleanBox} from './text-box.js';
 export const FONTS = {
   newcm: 'New Computer Modern', stix2: 'STIX Two Math', fira: 'Fira Math',
   pagella: 'TeX Gyre Pagella', termes: 'TeX Gyre Termes'
@@ -19,6 +20,11 @@ export function clean(v) {
   for (const k of ['upright','bold','display']) if (typeof v[k] === 'boolean') out[k] = v[k];
   for (const [k,min,max] of [['size',6,200],['weight',0,35],['padding',0,36]])
     if (Number.isFinite(v[k])) out[k] = clamp(v[k], min, max);
+  if(v.box && typeof v.box==='object'){
+    out.box=cleanBox(v.box,FONTS);
+    out.display=false;
+    if(out.engine==='local')out.engine='katex';
+  }
   return out;
 }
 export function unwrap(tex) {

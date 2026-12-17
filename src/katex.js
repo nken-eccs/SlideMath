@@ -96,6 +96,9 @@ export async function katexSvg(source,state) {
   const root=box.querySelector('.katex');
   // An inline expression must stay on the same baseline in narrow task panes.
   Object.assign(root.style,{fontSize:em+'px',display:'inline-block',width:'max-content',whiteSpace:'nowrap'});
+  const baseline=document.createElement('i');
+  baseline.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
+  root.append(baseline);
   const extras=extraLetters(root);
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
   const texts=[];
@@ -151,6 +154,7 @@ export async function katexSvg(source,state) {
     if (!bounds.length) throw Error('数式を入力してください。');
     const x=Math.min(...bounds.map(b=>b[0])),y=Math.min(...bounds.map(b=>b[1]));
     out.setAttribute('viewBox',[x,y,Math.max(...bounds.map(b=>b[2]))-x,Math.max(...bounds.map(b=>b[3]))-y].join(' '));
+    out.baseline=baseline.getBoundingClientRect().top-origin.top;
     return out;
   } finally {box.remove()}
 }

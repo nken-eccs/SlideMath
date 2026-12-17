@@ -15,7 +15,7 @@ export async function connect(onChange) {
 export async function selection() {
   return run(async ctx=>{
     const slides=ctx.presentation.getSelectedSlides().load('items/id');
-    const shapes=ctx.presentation.getSelectedShapes().load('items/id');
+    const shapes=ctx.presentation.getSelectedShapes().load('items/id,items/width,items/height');
     await ctx.sync();
     if(slides.items.length!==1 || shapes.items.length!==1) return null;
     const shape=shapes.items[0];
@@ -23,11 +23,23 @@ export async function selection() {
     await ctx.sync();
     const record=getTags(shape);
     if(!record && tagData(shape).some(t=>t.key.startsWith('TEXPANE'))) throw Error('情報を読み取れません。 '+describe(shape));
-    return record && {...record,slideId:slides.items[0].id,id:shape.id};
+    return record && {...record,shapeWidth:shape.width,shapeHeight:shape.height,raster:tagData(shape).some(t=>t.key==='SLIDEMATH_RASTER'&&t.value==='1'),slideId:slides.items[0].id,id:shape.id};
+  });
+}
+// A single sync reads geometry only. Re-read the tags in prepare before
+// replacing anything, and refuse a late change in size or selection.
+export async function selectedSize(target){
+  return run(async ctx=>{
+    const slides=ctx.presentation.getSelectedSlides().load('items/id');
+    const shapes=ctx.presentation.getSelectedShapes().load('items/id,items/width,items/height');
+    await ctx.sync();
+    const shape=shapes.items[0];
+    if(slides.items.length!==1||slides.items[0].id!==target.slideId||shapes.items.length!==1||shape.id!==target.id)return null;
+    return {width:shape.width,height:shape.height};
   });
 }
 const changed='選択が変わりました。対象の数式を選び直してください。';
-async function prepare(target,result) {
+async function prepare(target,result,mixed,guard) {
   return run(async ctx=>{
     const p=ctx.presentation;
     const slides=p.getSelectedSlides().load('items/id');
@@ -45,11 +57,16 @@ async function prepare(target,result) {
     }
     await ctx.sync();
     if (old && getTags(old)?.token!==target.token) throw Error(changed);
+    if(guard&&(!old||!guard.valid()||Math.abs(old.width-guard.rect.width)>.6||Math.abs(old.height-guard.rect.height)>.6))throw Error(changed);
     const limit=Math.min(1,(page?.slideWidth||960)*0.95/result.width,(page?.slideHeight||540)*0.95/result.height);
-    const factor=old ? Math.min(old.width/target.width,old.height/target.height,limit) : limit;
+    // A text box reflows to its specified width. Anchor the upper left when
+    // updating and never silently reduce type size to fit the entire slide.
+    if(mixed && (result.width>(page?.slideWidth||960)+0.1 || result.height>(page?.slideHeight||540)+0.1))
+      throw Error('文章がスライドに収まりません。幅やサイズを調整してください。');
+    const factor=mixed ? 1 : old ? Math.min(old.width/target.width,old.height/target.height,limit) : limit;
     const width=Math.max(1,result.width*factor),height=Math.max(1,result.height*factor);
-    const left=old?old.left+(old.width-width)/2:page?(page.slideWidth-width)/2:undefined;
-    const top=old?old.top+(old.height-height)/2:page?(page.slideHeight-height)/2:undefined;
+    const left=old?old.left+(mixed?0:(old.width-width)/2):page?(page.slideWidth-width)/2:undefined;
+    const top=old?old.top+(mixed?0:(old.height-height)/2):page?(page.slideHeight-height)/2:undefined;
     // Clear selection before setSelectedDataAsync so a selected picture/placeholder isn't overwritten.
     slide.setSelectedShapes([]);
     await ctx.sync();
@@ -73,10 +90,10 @@ async function base64png(result) {
     reader.readAsDataURL(blob);
   });
 }
-export async function insert(state,result,target,asPng=false) {
+export async function insert(state,result,target,asPng=false,guard=null) {
   const raster=asPng||!req('ImageCoercion','1.2');
   const data=raster?await base64png(result):result.svg;
-  const box=await prepare(target,result);
+  const box=await prepare(target,result,!!state.box,guard);
   try {
     await setImage(data,raster?Office.CoercionType.Image:Office.CoercionType.XmlSvg,box);
   } catch(e) {
@@ -97,6 +114,7 @@ export async function insert(state,result,target,asPng=false) {
       const old=target?shapes.items.find(s=>s.id===target.id):null;
       if(target && !old) throw Error(changed);
       for(const [k,v] of Object.entries(tags)) fresh.tags.add(k,v);
+      if(raster)fresh.tags.add('SLIDEMATH_RASTER','1');
       fresh.name=box.name?.replace(/^TeXPane · /,'SlideMath · ')||'SlideMath · '+state.tex.replace(/\s+/g,' ').slice(0,48);
       if(has('1.10')) {
         fresh.altTextDescription=state.tex.slice(0,900);
@@ -121,7 +139,7 @@ export async function insert(state,result,target,asPng=false) {
       slide.setSelectedShapes([fresh.id]);
       await ctx.sync();
       if(old) {old.delete();await ctx.sync()}
-      return {target:{...saved,id:fresh.id,slideId:box.slideId},raster};
+      return {target:{...saved,id:fresh.id,slideId:box.slideId,raster,shapeWidth:box.width,shapeHeight:box.height},raster};
     });
   } catch(e) {throw Error('画像の挿入後に処理が止まりました。スライドを確認してください。 '+e.message)}
 }
