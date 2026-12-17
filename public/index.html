@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SlideMath Editor</title>
+<!--office-->
+<link rel="icon" href="mark-small.svg">
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+<header>
+  <div class="brand"><picture><source media="(max-width:740px)" srcset="mark-small.svg"><img src="mark.svg" alt="" width="30"></picture><span>SlideMath <span class="brandSuffix">Editor</span></span></div>
+  <div class="row">
+    <button id="library" title="テンプレート" aria-label="テンプレート"><i data-icon="LayoutGrid"></i><span>テンプレート</span></button>
+    <button id="history" class="icon" title="最近使った数式" aria-label="最近使った数式"><i data-icon="History"></i></button>
+    <span class="divider"></span>
+    <button id="new" title="新しい数式" aria-label="新しい数式"><i data-icon="Plus"></i><span>新規</span></button>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="プレビュー">
+    <div class="stagehead row">
+      <span id="previewLabel">プレビュー</span>
+      <span class="spacer"></span>
+      <button id="expand" class="icon" aria-label="拡大表示" title="拡大表示"><i data-icon="Maximize2"></i></button>
+    </div>
+    <div id="viewport"><div id="sheet"><img id="result" alt="" draggable="false" hidden></div></div>
+    <div id="hint">読み込み中…</div>
+    <div id="zoom" class="row">
+      <button class="icon" id="minusZoom" title="縮小" aria-label="縮小"><i data-icon="Minus"></i></button>
+      <button id="scale" title="原寸に戻す">100%</button>
+      <button class="icon" id="plusZoom" title="拡大" aria-label="拡大"><i data-icon="Plus"></i></button>
+      <span class="divider"></span>
+      <button class="icon" id="fit" title="画面に合わせる" aria-label="画面に合わせる"><i data-icon="Scan"></i></button>
+    </div>
+    <span id="dimensions"></span>
+  </section>
+  <aside>
+    <div id="control">
+      <div class="row tools">
+        <div class="seg" id="modes">
+          <button id="visual"><i data-icon="Sigma"></i>ビジュアル</button>
+          <button id="tex" aria-pressed="true"><i data-icon="CodeXml"></i>TeX</button>
+        </div>
+        <span class="spacer"></span>
+        <button class="icon" id="undo" title="元に戻す" aria-label="元に戻す"><i data-icon="Undo2"></i></button>
+        <button class="icon" id="redo" title="やり直す" aria-label="やり直す"><i data-icon="Redo2"></i></button>
+        <button class="icon" id="copyText" title="TeX をコピー" aria-label="TeX をコピー"><i data-icon="Copy"></i></button>
+      </div>
+      <div id="entry">
+        <div id="codeBox">
+          <pre id="paint" aria-hidden="true"></pre>
+          <textarea id="code" maxlength="6000" placeholder="TeX を入力（例 E=mc^2）" aria-label="TeX 入力" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+        </div>
+        <div id="visualBox" hidden></div>
+        <div id="complete" hidden></div>
+      </div>
+      <p id="problem" hidden role="alert"></p>
+      <div id="tabs" class="row"></div>
+      <div id="symbols"></div>
+      <section id="styles">
+        <div class="row styleHeading"><h2>スタイル</h2><span class="spacer"></span>
+          <button id="reset" title="書式を初期値に戻す"><i data-icon="RotateCcw"></i>リセット</button>
+        </div>
+        <div class="setting"><label>組版</label><div class="seg" id="engines">
+          <button data-engine="katex" title="KaTeX で組版する">KaTeX</button>
+          <button data-engine="mathjax" title="MathJax で組版する">MathJax</button>
+          <button data-engine="local" title="この Mac にある TeX Live で組版する">XeLaTeX</button>
+        </div></div>
+        <div id="localInfo" hidden><span></span><button id="compile"><i data-icon="Play"></i>組版する</button></div>
+        <div class="setting"><label for="font">フォント</label><div class="popupWrap">
+          <button id="font" class="border" aria-haspopup="true"><span></span><i data-icon="ChevronDown"></i></button>
+          <div class="menu" id="fontMenu" hidden></div>
+        </div></div>
+        <div class="setting"><label for="size">サイズ</label>
+          <div class="row">
+            <div id="stepper" class="border row">
+              <button class="icon" id="decrease" aria-label="1 pt 小さく" title="小さく"><i data-icon="Minus"></i></button>
+              <input type="number" min="6" max="200" step="0.5" id="size" value="32" aria-label="サイズ（pt）"><span>pt</span>
+              <button class="icon" id="increase" aria-label="1 pt 大きく" title="大きく"><i data-icon="Plus"></i></button>
+            </div>
+            <div class="spacer"></div>
+            <button class="icon border" id="bold" aria-label="太字" title="太字"><i data-icon="Bold"></i></button>
+            <button class="icon border" id="upright" aria-label="立体" title="変数を斜体にせず、まっすぐに表示する"><b>A</b></button>
+          </div>
+        </div>
+        <div class="setting"><label>文字色</label><div id="colors"></div></div>
+        <div class="setting"><label>形式</label>
+          <div class="seg" id="formats"><button id="display">ディスプレイ</button><button id="inline">インライン</button></div>
+        </div>
+        <details id="fine">
+          <summary><i data-icon="SlidersHorizontal"></i>詳細設定<i data-icon="ChevronDown"></i></summary>
+          <div class="setting"><label for="weight">線の太さ</label><input id="weight" type="range" min="0" max="35" step="1"><output for="weight"></output></div>
+          <div class="setting"><label for="padding">余白</label><input id="padding" type="range" min="0" max="36" step="1"><output for="padding"></output></div>
+          <div class="setting"><label for="hex">カラー</label><input class="border" type="text" maxlength="7" id="hex" autocapitalize="characters" spellcheck="false"></div>
+        </details>
+      </section>
+    </div>
+    <footer>
+      <div id="officeHelp" hidden></div>
+      <div class="row">
+        <button id="read" class="border icon" title="選択中の数式を読み込む" aria-label="選択中の数式を読み込む" hidden><i data-icon="MousePointer2"></i></button>
+        <button id="primary" disabled><i data-icon="Download"></i><span>SVG を保存</span><kbd>⌘ ↵</kbd></button>
+        <div class="popupWrap">
+          <button class="icon border" id="more" aria-label="その他の操作" title="その他の操作" aria-haspopup="true"><i data-icon="Ellipsis"></i></button>
+          <div id="actions" class="menu" hidden>
+            <button id="asNew" hidden><i data-icon="CopyPlus"></i>新しい数式として挿入</button>
+            <button id="asPng" hidden><i data-icon="ImagePlus"></i>PNG として挿入</button>
+            <button id="svg"><i data-icon="Download"></i>SVG を保存</button>
+            <button id="png"><i data-icon="ImageDown"></i>PNG を保存</button>
+            <button id="copyPng"><i data-icon="ClipboardCopy"></i>PNG をコピー</button>
+            <button id="pdf" class="splitAction" hidden><i data-icon="FileText"></i>PDF を書き出す…</button>
+            <button id="activation" hidden><i data-icon="MousePointer2"></i>パネルの開き方</button>
+            <button id="legacy" hidden><i data-icon="CopyPlus"></i>以前の資料で自動起動を設定…</button>
+            <button id="preferences"><i data-icon="Settings2"></i>表示と言語</button>
+            <button id="help"><i data-icon="CircleHelp"></i>使い方</button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </aside>
+</main>
+<dialog id="panel">
+  <div class="row"><h2></h2><span class="spacer"></span><button id="close" class="icon" aria-label="閉じる"><i data-icon="X"></i></button></div>
+  <div id="panelContent"></div>
+</dialog>
+<div id="toast" hidden role="status"></div>
+<script src="app.js"></script>
+</body></html>

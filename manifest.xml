@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0"
+  xsi:type="TaskPaneApp">
+  <Id>58116fd2-8d8c-4ea9-aa99-5e8ee345a24b</Id>
+  <Version>1.1.0.0</Version>
+  <ProviderName>SlideMath</ProviderName>
+  <DefaultLocale>en-US</DefaultLocale>
+  <DisplayName DefaultValue="SlideMath Editor"/>
+  <Description DefaultValue="TeX-based equation editor for PowerPoint"><Override Locale="ja-JP" Value="TeX で数式を入力したり、数式をクリックして編集したりできます。"/></Description>
+  <IconUrl DefaultValue="https://localhost:47831/icon-32.png?v=integral"/>
+  <HighResolutionIconUrl DefaultValue="https://localhost:47831/icon-64.png?v=integral"/>
+  <SupportUrl DefaultValue="https://localhost:47831/index.html"/>
+  <Hosts><Host Name="Presentation"/></Hosts>
+  <Requirements><Sets DefaultMinVersion="1.5"><Set Name="PowerPointApi"/><Set Name="SharedRuntime" MinVersion="1.1"/></Sets></Requirements>
+  <DefaultSettings><SourceLocation DefaultValue="https://localhost:47831/office.html"/></DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Presentation">
+        <Runtimes>
+          <Runtime resid="Pane.Url" lifetime="long"/>
+        </Runtimes>
+        <DesktopFormFactor>
+          <FunctionFile resid="Pane.Url"/>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabHome">
+              <Group id="SlideMath.Group">
+                <Label resid="Group.Label"/>
+                <Icon>
+                  <bt:Image size="16" resid="I16"/>
+                  <bt:Image size="32" resid="I32"/>
+                  <bt:Image size="80" resid="I80"/>
+                </Icon>
+                <Control xsi:type="Button" id="SlideMath.Editor">
+                  <Label resid="Button.Label"/>
+                  <Supertip><Title resid="Button.Label"/><Description resid="Button.Help"/></Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="I16"/>
+                    <bt:Image size="32" resid="I32"/>
+                    <bt:Image size="80" resid="I80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>SlideMath.Main</TaskpaneId>
+                    <SourceLocation resid="Pane.Url"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="I16" DefaultValue="https://localhost:47831/icon-16.png?v=integral"/>
+        <bt:Image id="I32" DefaultValue="https://localhost:47831/icon-32.png?v=integral"/>
+        <bt:Image id="I80" DefaultValue="https://localhost:47831/icon-80.png?v=integral"/>
+      </bt:Images>
+      <bt:Urls><bt:Url id="Pane.Url" DefaultValue="https://localhost:47831/office.html"/></bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Group.Label" DefaultValue="Equations"><bt:Override Locale="ja-JP" Value="数式"/></bt:String>
+        <bt:String id="Button.Label" DefaultValue="SlideMath"/>
+      </bt:ShortStrings>
+      <bt:LongStrings><bt:String id="Button.Help" DefaultValue="TeX-based equation editor for PowerPoint"><bt:Override Locale="ja-JP" Value="TeX で数式を入力したり、数式をクリックして編集したりできます。"/></bt:String></bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

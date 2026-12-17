@@ -1,0 +1,41 @@
+# Local packages and generated builds
+node_modules/
+dist/
+releases/
+build/
+coverage/
+.playwright/
+test-results/
+playwright-report/
+tests/.*-bundle.js
+tests/.bundle*.js
+*.app/
+*.dSYM/
+*.iconset/
+*.icns
+SlideMath-Editor.html
+*.zip
+*.log
+*.tmp
+.DS_Store
+._*
+# Private developer configuration and local TLS state
+.env
+.env.*
+.npmrc
+*.key
+*.pem
+*.cer
+*.crt
+*.pfx
+*.p12
+*.p8
+*.mobileprovision
+*.provisionprofile
+localhost.cnf
+# Presentations and test exports can contain personal data
+*.ppt
+*.pptx
+*.pptm
+*.potx
+*.pdf
