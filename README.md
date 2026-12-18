@@ -1,12 +1,12 @@
 # <img src="public/mark.svg" width="36" alt=""> SlideMath
 
-[![Version 1.2.1](https://img.shields.io/badge/version-1.2.1-2563eb)](https://github.com/nken-eccs/SlideMath/releases)
+[![Version 1.3.0](https://img.shields.io/badge/version-1.3.0-2563eb)](https://github.com/nken-eccs/SlideMath/releases)
 ![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-334155)
 [![MIT License](https://img.shields.io/badge/license-MIT-16836b)](LICENSE)
 
 **English** · [日本語](README.ja.md) · [User guide](docs/guide.md) · [Report an issue](https://github.com/nken-eccs/SlideMath/issues)
 
-Write TeX in PowerPoint for Mac, then switch to the visual editor to change a numerator, denominator, or exponent. Click an equation on the slide to edit it again.
+An equation editor for PowerPoint on Mac with TeX input and visual editing.
 
 **[Download for Mac](https://github.com/nken-eccs/SlideMath/releases)** · `SlideMath-macOS.zip`
 
@@ -15,7 +15,7 @@ Write TeX in PowerPoint for Mac, then switch to the visual editor to change a nu
   <img src="docs/editor-en.gif" alt="In the SlideMath browser editor, TeX autocomplete inserts a fraction. The visual editor adds the next term, then the equation changes color.">
 </picture>
 
-**[Text and inline math](docs/guide.md#text-math)** · [Development build only](docs/guide.md#build)
+**[Text and inline math](docs/guide.md#text-math)** · v1.3.0+
 
 Insert text and equations in a single box. With the pane open, drag either side handle to reflow the paragraph without changing the font size.
 

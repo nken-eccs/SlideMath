@@ -1,12 +1,12 @@
 # <img src="public/mark.svg" width="36" alt=""> SlideMath
 
-[![バージョン 1.2.1](https://img.shields.io/badge/version-1.2.1-2563eb)](https://github.com/nken-eccs/SlideMath/releases)
+[![バージョン 1.3.0](https://img.shields.io/badge/version-1.3.0-2563eb)](https://github.com/nken-eccs/SlideMath/releases)
 ![macOS 13 以降](https://img.shields.io/badge/macOS-13%2B-334155)
 [![MIT ライセンス](https://img.shields.io/badge/license-MIT-16836b)](LICENSE)
 
 [English](README.md) · **日本語** · [使い方](docs/guide.ja.md) · [不具合を報告](https://github.com/nken-eccs/SlideMath/issues)
 
-PowerPoint for Mac で、TeX 入力とビジュアル編集を切り替えながら数式を作成できます。挿入した数式をクリックすると、元の TeX を書き換えたり、分子や分母、添字を直接編集したりできます。
+TeX 入力とビジュアル編集に対応した、Mac 版 PowerPoint 用の数式エディタ。
 
 **[Mac 版をダウンロード](https://github.com/nken-eccs/SlideMath/releases)** · `SlideMath-macOS.zip`
 
@@ -15,7 +15,7 @@ PowerPoint for Mac で、TeX 入力とビジュアル編集を切り替えなが
   <img src="docs/editor-ja.gif" alt="SlideMath のブラウザ版で、TeX の補完を使って分数を入力し、ビジュアル編集で次の項を加えてから数式の色を変更する様子">
 </picture>
 
-**[文章と数式の自動組版](docs/guide.ja.md#text-math)** · [開発版のみ](docs/guide.ja.md#build)
+**[文章と数式の自動組版](docs/guide.ja.md#text-math)** · v1.3.0 以降
 
 文章と数式をひとつのボックスに挿入できます。パネルを開いた状態で左右どちらかのハンドルをドラッグすると、文字サイズを保ったまま、幅に合わせて改行位置が変わります。
 
